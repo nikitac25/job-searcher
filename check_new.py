@@ -582,17 +582,54 @@ def update_date():
 def analyze_vacancy(title, url):
     """Analyze vacancy with Groq API."""
     try:
-        from analyze_new import fetch_page, analyze_with_groq, GROQ_KEY
-        if not GROQ_KEY:
+        import analyze_new
+        if not analyze_new.GROQ_KEY:
             return None
         profile_path = os.path.join(BASE_DIR, "profile.md")
         with open(profile_path, "r", encoding="utf-8") as f:
             profile = f.read()
-        page_text = fetch_page(url)
-        return analyze_with_groq(title, url, page_text, profile)
+        page_text = analyze_new.fetch_page(url)
+        result = analyze_new.analyze_with_groq(title, url, page_text, profile)
+        if not result:
+            log(f"    Analysis error: {analyze_new.LAST_ERROR}")
+        return result
     except Exception as e:
         log(f"  Analysis error: {e}")
         return None
+
+
+def backfill_analyses(limit=5):
+    """Score vacancies that are in vacancies.md but have no analysis yet
+    (e.g. added while the Groq API was failing). A few per run, newest first.
+    """
+    from analyze_new import GROQ_KEY, get_all_vacancy_urls
+
+    if not GROQ_KEY or not os.path.exists(MD_FILE):
+        return
+
+    def load():
+        if not os.path.exists(ANALYSES_FILE):
+            return {}
+        with open(ANALYSES_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+
+    known = load()
+    missing = [v for v in get_all_vacancy_urls() if v["url"] not in known]
+    if not missing:
+        return
+
+    log(f"Backfill: {len(missing)} vacancies without analysis")
+    for v in missing[::-1][:limit]:
+        result = analyze_vacancy(v["title"], v["url"])
+        if not result:
+            break  # API is likely down or out of quota: retry next run
+        # Reload before saving: the web app may have changed the file meanwhile
+        analyses = load()
+        analyses[v["url"]] = result
+        with open(ANALYSES_FILE, "w", encoding="utf-8") as f:
+            json.dump(analyses, f, ensure_ascii=False, indent=2)
+        log(f"  Backfilled {v['title']}: {result.get('score', '?')}/10")
+        time.sleep(6)
 
 
 def main():
@@ -654,6 +691,7 @@ def main():
 
     if not all_new:
         log(f"No new vacancies found.")
+        backfill_analyses()
         return
 
     # Limit per run to avoid rate limits (Groq free: ~30 RPM)
@@ -698,6 +736,7 @@ def main():
         json.dump(analyses, f, ensure_ascii=False, indent=2)
 
     log(f"\nDone. Added {added} vacancies (skipped {len(all_new) - added} low-score).")
+    backfill_analyses()
     log("=" * 50)
 
 

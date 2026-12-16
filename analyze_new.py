@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Analyze new vacancies from vacancies.md that don't have analyses yet.
-Uses Groq API (free tier, Llama 3.3 70B).
+Uses Groq API (free tier, gpt-oss-120b).
 
 Usage: python3 analyze_new.py
 """
@@ -28,7 +28,9 @@ try:
 except ImportError:
     pass
 GROQ_KEY = os.environ.get("GROQ_API_KEY", "") or _config_key
-GROQ_MODEL = "llama-3.3-70b-versatile"
+GROQ_MODEL = os.environ.get("GROQ_MODEL", "") or "openai/gpt-oss-120b"
+# Reason of the most recent failed analysis, so callers can log it
+LAST_ERROR = ""
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 SKIP_PATTERNS = [
@@ -82,8 +84,11 @@ def is_aggregate_url(url):
 
 
 def analyze_with_groq(vacancy_title, vacancy_url, page_text, profile):
-    """Call Groq API (Llama 3.3 70B) to analyze a vacancy."""
+    """Call Groq API to analyze a vacancy. Returns None and sets LAST_ERROR on failure."""
+    global LAST_ERROR
+    LAST_ERROR = ""
     if not GROQ_KEY:
+        LAST_ERROR = "No Groq API key"
         print(f"  [SKIP] No Groq API key")
         return None
 
@@ -105,7 +110,7 @@ URL: {vacancy_url}
 Дай відповідь ТІЛЬКИ у форматі JSON (без markdown, без ```):
 {{
   "score": <число від 1 до 10>,
-  "summary": "<2-3 речення українською: що за компанія, чому підходить/не підходить Денису>",
+  "summary": "<2-3 речення українською: що за компанія, чому підходить/не підходить {profile_name}>",
   "type": "<тип компанії коротко>",
   "salary": "<зарплата або 'Не вказана'>",
   "remote": "<формат роботи>",
@@ -114,7 +119,7 @@ URL: {vacancy_url}
 }}
 
 Скорінг:
-- 8-10: продуктова компанія, правильний домен (B2B SaaS, DevOps, fintech), хороша зарплата ($4k+), remote, DS
+- 8-10: продуктова компанія, правильний домен (B2B SaaS, DevOps, fintech), хороша зарплата ($4k+), remote
 - 6-7: переважно підходить, невеликі мінуси
 - 4-5: є червоні прапори, але є цікаві аспекти
 - 1-3: аутсорс/агенція, gambling/crypto, низька зарплата, офіс"""
@@ -122,7 +127,10 @@ URL: {vacancy_url}
     body = json.dumps({
         "model": GROQ_MODEL,
         "messages": [{"role": "user", "content": prompt}],
-        "max_tokens": 500,
+        # Reasoning tokens count against the completion limit
+        "max_completion_tokens": 2000,
+        "reasoning_effort": "low",
+        "response_format": {"type": "json_object"},
         "temperature": 0.3,
     }).encode()
 
@@ -134,7 +142,7 @@ URL: {vacancy_url}
 
     for attempt in range(3):
         try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
+            with urllib.request.urlopen(req, timeout=60) as resp:
                 result = json.loads(resp.read().decode())
             text = result["choices"][0]["message"]["content"].strip()
             text = re.sub(r'^```json\s*', '', text)
@@ -142,18 +150,22 @@ URL: {vacancy_url}
             return json.loads(text)
         except urllib.error.HTTPError as e:
             if e.code == 429 and attempt < 2:
-                wait = 30 * (attempt + 1)
-                print(f"  [RATE LIMIT] Waiting {wait}s...")
-                time.sleep(wait)
-                continue
-            print(f"  [ERROR] Groq API failed: {e}")
-            return None
+                try:
+                    wait = float(e.headers.get("retry-after", ""))
+                except ValueError:
+                    wait = 30 * (attempt + 1)
+                # A long retry-after means the daily quota is gone: give up
+                if wait <= 90:
+                    print(f"  [RATE LIMIT] Waiting {wait:.0f}s...")
+                    time.sleep(wait + 1)
+                    continue
+            LAST_ERROR = f"Groq API HTTP {e.code} ({GROQ_MODEL})"
         except json.JSONDecodeError as e:
-            print(f"  [ERROR] Bad JSON from Groq: {e}")
-            return None
+            LAST_ERROR = f"Bad JSON from Groq: {e}"
         except Exception as e:
-            print(f"  [ERROR] Groq API failed: {e}")
-            return None
+            LAST_ERROR = f"Groq API failed: {e}"
+        break
+    print(f"  [ERROR] {LAST_ERROR}")
     return None
 
 
@@ -163,7 +175,8 @@ def get_all_vacancy_urls():
     vacancies = []
     for m in re.finditer(r"^- \[(.+?)\]\((.+?)\)", content, re.MULTILINE):
         url = m.group(2)
-        if not is_aggregate_url(url):
+        # "All vacancies" lines are search pages, not vacancies
+        if m.group(1) != "All vacancies" and not is_aggregate_url(url):
             vacancies.append({"title": m.group(1), "url": url})
     return vacancies
 
@@ -198,7 +211,7 @@ def main():
         print(f"[{i}/{len(new_ones)}] {v['title']}")
         print(f"  Fetching {v['url']}...")
         page_text = fetch_page(v["url"])
-        print(f"  Analyzing with Groq (Llama 3.3)...")
+        print(f"  Analyzing with Groq ({GROQ_MODEL})...")
         result = analyze_with_groq(v["title"], v["url"], page_text, profile)
 
         if result:

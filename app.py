@@ -180,6 +180,11 @@ def api_status():
             short_err = err.group(2)[:60]
             if short_err not in errors:
                 errors.append(short_err)
+        ai_err = re.search(r'Analysis error:\s*(.+)$', line)
+        if ai_err:
+            short_err = "AI: " + ai_err.group(1)[:60]
+            if short_err not in errors:
+                errors.append(short_err)
         if 'Starting vacancy check' in line and last_check is not None:
             break
 
