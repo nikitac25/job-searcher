@@ -7,6 +7,7 @@ Run via cron every 2 hours.
 
 import os
 import re
+import html as html_lib
 import sys
 import json
 import urllib.request
@@ -106,9 +107,47 @@ def is_relevant(title):
     return True
 
 
+def log_listing_count(source_key, listings):
+    """A page that loads but yields no listings usually means the parser broke.
+    Without this line it looks exactly like "no new vacancies".
+    """
+    if not listings:
+        log(f"  Parse error: {source_key}: no listings recognized on the page")
+
+
+def make_title(title, company):
+    """Build a vacancy title that is safe for a markdown link. The company keeps
+    same-named roles from different employers apart in title deduplication.
+    """
+    title = html_lib.unescape(title or "").strip()
+    company = html_lib.unescape(company or "").strip()
+    if company:
+        title = f"{title} — {company}"
+    return " ".join(title.split()).replace("[", "(").replace("]", ")")
+
+
 # ============================================================
 # PARSERS FOR EACH JOB BOARD
 # ============================================================
+
+def parse_djinni(page):
+    """Return (title, company, url) tuples from Djinni's JSON-LD JobPosting data.
+    The visible markup buries the title deep inside the link, so it is not used.
+    """
+    listings = []
+    for block in re.findall(r'<script type="application/ld\+json">(.*?)</script>', page, re.S):
+        try:
+            data = json.loads(block)
+        except json.JSONDecodeError:
+            continue
+        for item in data if isinstance(data, list) else [data]:
+            if not isinstance(item, dict) or item.get("@type") != "JobPosting":
+                continue
+            if item.get("title") and item.get("url"):
+                company = (item.get("hiringOrganization") or {}).get("name", "")
+                listings.append((item["title"], company, item["url"]))
+    return listings
+
 
 def check_djinni(source_key="Djinni"):
     """Djinni.co — Ukrainian tech job board."""
@@ -122,22 +161,15 @@ def check_djinni(source_key="Djinni"):
     if not html:
         return []
 
+    listings = parse_djinni(html)
+    log_listing_count(source_key, listings)
+
     existing = get_existing_urls()
-    results = []
-
-    for m in re.finditer(r'<a[^>]*href="(/jobs/(\d+)-[^"]*?)"[^>]*>', html):
-        path = m.group(1)
-        job_url = f"https://djinni.co{path}"
-        if job_url in existing:
-            continue
-
-        start = m.end()
-        chunk = html[start:start + 500]
-        title_m = re.search(r'>([^<]{10,})<', chunk)
-        if title_m:
-            title = title_m.group(1).strip()
-            if is_relevant(title):
-                results.append({"title": title, "url": job_url, "section": source_key})
+    results = [
+        {"title": make_title(title, company), "url": url, "section": source_key}
+        for title, company, url in listings
+        if url not in existing and is_relevant(title)
+    ]
 
     log(f"  Found {len(results)} new on Djinni ({source_key})")
     return results
@@ -166,6 +198,8 @@ def check_dou(source_key="DOU"):
         t = re.sub(r'&quot;', '"', t)
         t = re.sub(r'&#039;', "'", t)
         return t
+
+    log_listing_count(source_key, re.search(r'/companies/[^/]+/vacancies/\d+/', html))
 
     # Pattern: <a href="/companies/SLUG/vacancies/ID/">TITLE</a>
     for m in re.finditer(
@@ -440,6 +474,7 @@ def check_nofluffjobs(source_key):
     results = []
 
     link_pattern = source.get("link_pattern", r'/pl/job/[a-z0-9-]+')
+    log_listing_count(source_key, re.search(link_pattern, html))
     for m in re.finditer(link_pattern, html):
         path = m.group(0)
         url = f"https://nofluffjobs.com{path}"
@@ -462,6 +497,35 @@ def check_nofluffjobs(source_key):
     return results
 
 
+def parse_justjoin(page):
+    """Return (title, company, url) tuples from JustJoin's embedded page data.
+    Titles and URLs come from the JSON-LD ItemList, company names from the
+    offer objects; both are JSON escaped inside the Next.js payload.
+    """
+    text = page.replace('\\"', '"')
+
+    def decode(value):
+        try:
+            return json.loads(f'"{value}"')
+        except json.JSONDecodeError:
+            return value
+
+    string = r'((?:[^"\\]|\\.)*)'
+    companies = {
+        slug: decode(company)
+        for company, slug in re.findall(
+            rf'"companyName":"{string}"(?:(?!"companyName").)*?"slug":"([^"]+)"', text)
+    }
+    # The page repeats the list, so keep one entry per URL
+    names = dict(re.findall(
+        rf'"@type":"ListItem","position":\d+,"url":"(https://justjoin\.it/job-offer/[^"]+)","name":"{string}"',
+        text))
+    return [
+        (decode(name), companies.get(url.rsplit("/", 1)[-1], ""), url)
+        for url, name in names.items()
+    ]
+
+
 def check_justjoin(source_key):
     """JustJoin.it — Polish/European tech job board."""
     source = SOURCES.get(source_key, {})
@@ -476,29 +540,15 @@ def check_justjoin(source_key):
     if not html:
         return []
 
+    listings = parse_justjoin(html)
+    log_listing_count(source_key, listings)
+
     existing = get_existing_urls()
-    results = []
-
-    link_pattern = source.get("link_pattern", r'/offers/[a-z0-9-]+')
-    for m in re.finditer(link_pattern, html):
-        path = m.group(0)
-        url = f"https://justjoin.it{path}"
-        if url in existing:
-            continue
-
-        # Grab title from nearby HTML
-        start = m.end()
-        chunk = html[start:start + 400]
-        title_m = re.search(r'>([^<]{8,80})<', chunk)
-        if title_m:
-            title = title_m.group(1).strip()
-            # Clean up HTML entities
-            title = re.sub(r'&amp;', '&', title)
-            title = re.sub(r'&lt;', '<', title)
-            title = re.sub(r'&gt;', '>', title)
-            if is_relevant(title):
-                if not any(r["url"] == url for r in results):
-                    results.append({"title": title, "url": url, "section": source_key})
+    results = [
+        {"title": make_title(title, company), "url": url, "section": source_key}
+        for title, company, url in listings
+        if url not in existing and is_relevant(title)
+    ]
 
     results = results[:15]
     log(f"  Found {len(results)} new on JustJoin ({source_key})")
@@ -676,7 +726,13 @@ def main():
 
     # Deduplicate by URL and normalized title (within this run AND against existing MD file)
     existing_norm_titles = get_existing_normalized_titles()
+    # Low scorers never reach vacancies.md: remember them by their stored analysis
+    # so they are not sent to Groq again on every run
     seen_urls = set()
+    if os.path.exists(ANALYSES_FILE):
+        with open(ANALYSES_FILE, "r", encoding="utf-8") as f:
+            seen_urls = {url for url, a in json.load(f).items()
+                         if isinstance(a.get("score"), int) and a["score"] <= 2}
     seen_titles = set()
     unique = []
     for v in all_new:
