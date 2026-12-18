@@ -2651,6 +2651,13 @@ function clearSearch() {
   renderActiveFiltersBar();
 }
 
+// Esc in search box: first press clears the query, second press leaves the field
+document.getElementById('searchBox').addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  e.preventDefault();
+  if (e.target.value) clearSearch(); else e.target.blur();
+});
+
 function clearAllFilters() {
   activeFilter = 'all';
   activeScoreExact = null;
@@ -3604,7 +3611,7 @@ function showKbHelp() {
     <div class="kb-row"><span class="kb-key" style="min-width:64px;font-size:0.68rem">w1 OR w2</span><span class="kb-desc">OR — хоча б одне слово</span></div>
     <div class="kb-row"><span class="kb-key" style="min-width:64px;font-size:0.68rem">-слово</span><span class="kb-desc">Виключити вакансії з цим словом</span></div>
     <div class="kb-row"><span class="kb-key">?</span><span class="kb-desc">Показати цю довідку</span></div>
-    <div class="kb-row"><span class="kb-key">Esc</span><span class="kb-desc">Закрити / зняти фокус</span></div>
+    <div class="kb-row"><span class="kb-key">Esc</span><span class="kb-desc">Закрити / зняти фокус; у пошуку — очистити, потім вийти з поля</span></div>
   </div>`;
   document.body.appendChild(overlay);
 }

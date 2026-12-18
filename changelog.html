@@ -630,5 +630,13 @@
   <p class="verification"><strong>Перевірка:</strong> <code>python3 -c "import app; print('OK')"</code> та <code>import check_new</code> — без помилок. HTML-структура валідна. Undo-снекбар містить анімований таймер і кнопку «Скасувати», що коректно скасовує видалення.</p>
 </article>
 
+<article>
+  <h2>2026-12-18 03:10</h2>
+  <h3>Esc у полі пошуку: очищення запиту та вихід з поля</h3>
+  <p><strong>Проблема/Можливість:</strong> Клавіатурні скорочення вимкнені, поки фокус у полі пошуку, а Esc там нічого не робив — щоб скинути пошук і повернутися до навігації (j/k), доводилося тягнутися до мишки.</p>
+  <p><strong>Рішення:</strong> Додано обробник <code>keydown</code> на <code>#searchBox</code>: перше натискання Esc викликає <code>clearSearch()</code> (очищає запит і перерендерює список), друге — знімає фокус з поля, після чого знову працюють гарячі клавіші. Оновлено підказку Esc у довідці «?».</p>
+  <p><strong>Files changed:</strong> index.html, changelog.html</p>
+  <p><strong>Verification:</strong> <code>import app</code> — OK; перевірено, що <code>clearSearch</code> визначена, а елемент <code>searchBox</code> існує в DOM до виконання скрипта (скрипт розміщено наприкінці body). Також check_new.py відпрацював без помилок (Work.ua повертає 403 від Cloudflare — поза нашим контролем).</p>
+</article>
 </body>
 </html>
