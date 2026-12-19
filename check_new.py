@@ -734,6 +734,7 @@ def main():
             seen_urls = {url for url, a in json.load(f).items()
                          if isinstance(a.get("score"), int) and a["score"] <= 2}
     seen_titles = set()
+    skipped_logged = set()
     unique = []
     for v in all_new:
         norm_key = normalize_title(v["title"])
@@ -741,7 +742,8 @@ def main():
             seen_urls.add(v["url"])
             seen_titles.add(norm_key)
             unique.append(v)
-        elif norm_key in existing_norm_titles:
+        elif norm_key in existing_norm_titles and norm_key not in skipped_logged:
+            skipped_logged.add(norm_key)
             log(f"  Skipping (title already in MD): {v['title']}")
     all_new = unique
 

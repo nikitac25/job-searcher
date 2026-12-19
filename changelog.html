@@ -638,5 +638,13 @@
   <p><strong>Files changed:</strong> index.html, changelog.html</p>
   <p><strong>Verification:</strong> <code>import app</code> — OK; перевірено, що <code>clearSearch</code> визначена, а елемент <code>searchBox</code> існує в DOM до виконання скрипта (скрипт розміщено наприкінці body). Також check_new.py відпрацював без помилок (Work.ua повертає 403 від Cloudflare — поза нашим контролем).</p>
 </article>
+<article>
+  <h2>2026-12-19 03:10</h2>
+  <h3>Лог check_new.py: без повторюваних рядків «Skipping (title already in MD)»</h3>
+  <p><strong>Problem/Opportunity:</strong> Одна й та сама вакансія з різних пошуків (напр. JustJoin_bi та JustJoin_looker) призводила до дублювання рядків «Skipping» у check.log, що засмічувало лог. Також Work.ua стабільно віддає 403 (Cloudflare); перевірено, що розширені браузерні заголовки цього не вирішують.</p>
+  <p><strong>Solution:</strong> Додано множину <code>skipped_logged</code>: кожен нормалізований заголовок, що вже є в vacancies.md, логується лише один раз за запуск. Логіка дедуплікації не змінена.</p>
+  <p><strong>Files changed:</strong> check_new.py, changelog.html</p>
+  <p><strong>Verification:</strong> <code>import app</code> — OK; <code>py_compile check_new.py</code> — OK; повторний запуск check_new.py відпрацьовує без помилок.</p>
+</article>
 </body>
 </html>
