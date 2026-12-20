@@ -49,14 +49,29 @@ def log(msg):
         f.write(line + "\n")
 
 
-def fetch_html(url):
-    try:
-        req = urllib.request.Request(url, headers=HEADERS)
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            return resp.read().decode('utf-8', errors='replace')
-    except Exception as e:
-        log(f"  Fetch error for {url}: {e}")
-        return ""
+FETCH_FAILURES = {}  # url -> short reason, reported in the end-of-run summary
+
+
+def fetch_html(url, retries=2):
+    """Fetch a page. Retries transient errors (5xx, 429, timeouts, network) with backoff;
+    other 4xx (e.g. 403 anti-bot block) is permanent, so it is not retried."""
+    reason = ""
+    for attempt in range(retries + 1):
+        try:
+            req = urllib.request.Request(url, headers=HEADERS)
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                return resp.read().decode('utf-8', errors='replace')
+        except urllib.error.HTTPError as e:
+            reason = f"HTTP {e.code}"
+            if e.code < 500 and e.code != 429:
+                break
+        except Exception as e:
+            reason = str(e)
+        if attempt < retries:
+            time.sleep(2 * (attempt + 1))
+    log(f"  Fetch error for {url}: {reason}")
+    FETCH_FAILURES[url] = reason
+    return ""
 
 
 def get_existing_urls():
@@ -686,6 +701,7 @@ def main():
     log("=" * 50)
     log("Starting vacancy check across all sources")
     log("=" * 50)
+    FETCH_FAILURES.clear()
 
     # Run all checkers — dispatch every SOURCES entry by URL domain
     all_new = []
@@ -723,6 +739,11 @@ def main():
                 time.sleep(2)
         except Exception as e:
             log(f"  ERROR in checker for {source_key}: {e}")
+
+    if FETCH_FAILURES:
+        log(f"  WARNING: {len(FETCH_FAILURES)} source page(s) could not be fetched:")
+        for u, r in FETCH_FAILURES.items():
+            log(f"    - {u} ({r})")
 
     # Deduplicate by URL and normalized title (within this run AND against existing MD file)
     existing_norm_titles = get_existing_normalized_titles()
