@@ -1883,7 +1883,9 @@ function ageClass(days) {
   return 'tag-stale';
 }
 
-function isStale(v) { return getAgeDays(v) > 14 && !getStatus(v.url); }
+function isClosed(v) { return v.status === 'inactive'; }
+// Closed or old vacancies are stale, unless already in the pipeline
+function isStale(v) { return (isClosed(v) || getAgeDays(v) > 14) && !getStatus(v.url); }
 
 function sectionAnchorId(name) {
   return 'sec_' + name.toLowerCase().replace(/[^a-z0-9]/g, '_');
@@ -2024,6 +2026,7 @@ function renderKanban() {
                 ${getRemoteTag(v)}
                 ${v.salary && v.salary !== 'Не вказана' ? `<span class="tag tag-salary">${esc(v.salary)}</span>` : ''}
                 ${getDateTag(v)}
+                ${isClosed(v) ? '<span class="tag tag-inactive" title="Оголошення закрите на сайті вакансій">закрита</span>' : ''}
                 ${isFav(v.url) ? '<span class="tag tag-fav">fav</span>' : ''}
                 ${hasNote(v.url) ? '<span class="tag tag-note">note</span>' : ''}
                 ${needsFollowUp(v.url) ? '<span class="tag tag-followup" title="Подано ≥7 днів тому — можливо, варто нагадати про себе">↩ follow-up</span>' : ''}
@@ -2076,7 +2079,7 @@ function renderTopPicks() {
   for (const s of allData) {
     if (SKIP.includes(s.name)) continue;
     for (const v of s.items) {
-      if ((v.score ?? -1) >= 7 && !seen.has(v.url)) {
+      if ((v.score ?? -1) >= 7 && !seen.has(v.url) && !isClosed(v)) {
         topPicks.push({ ...v, _section: s.name });
       }
     }
@@ -2168,7 +2171,7 @@ function render() {
               ${getRemoteTag(v)}
               ${v.salary && v.salary !== 'Не вказана' ? `<span class="tag tag-salary">${searchQuery ? highlightText(v.salary, searchQuery) : esc(v.salary)}</span>` : ''}
               ${getDateTag(v)}
-              ${v.status === 'inactive' ? '<span class="tag tag-inactive">inactive</span>' : ''}
+              ${isClosed(v) ? '<span class="tag tag-inactive" title="Оголошення закрите на сайті вакансій">закрита</span>' : ''}
               ${isNew(v.url) ? '<span class="tag tag-new">new</span>' : ''}
               ${isFav(v.url) ? '<span class="tag tag-fav">fav</span>' : ''}
               ${statusTag(v.url)}
@@ -3415,6 +3418,7 @@ function renderStats() {
       for (const v of s.items) {
         if (
           v.score !== null && v.score >= 7 &&
+          !isClosed(v) &&
           seenSet.has(v.url) &&
           !statuses[v.url] &&
           !favs.has(v.url) &&

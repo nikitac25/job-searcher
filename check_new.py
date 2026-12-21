@@ -697,6 +697,79 @@ def backfill_analyses(limit=5):
         time.sleep(6)
 
 
+# ============================================================
+# CLOSED VACANCY DETECTION
+# ============================================================
+
+def is_closed_page(url, page):
+    """True only on an explicit closure marker of this particular vacancy.
+    Translation bundles contain phrases like "Offer expired" on open pages too,
+    so plain text search is not used.
+    """
+    if "jobs.dou.ua" in url:
+        return re.search(r'class="l-vacancy[^"]*__inactive', page) is not None
+    if "nofluffjobs.com" in url:
+        slug = re.escape(url.split("?")[0].rstrip("/").rsplit("/", 1)[-1])
+        return re.search(
+            rf'posting(?:\\u002F|/){slug}(?:\?[^"]*)?":\{{"status":"EXPIRED"', page) is not None
+    # Other boards: schema.org JobPosting expiry date in the past
+    m = re.search(r'\\?"validThrough\\?"\s*:\s*\\?"(\d{4}-\d{2}-\d{2})', page)
+    return bool(m) and m.group(1) < datetime.now().strftime("%Y-%m-%d")
+
+
+def probe_closed(url):
+    """Return True (closed), False (open) or None (could not tell)."""
+    try:
+        req = urllib.request.Request(url, headers=HEADERS)
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            page = resp.read().decode('utf-8', errors='replace')
+    except urllib.error.HTTPError as e:
+        return True if e.code in (404, 410) else None
+    except Exception:
+        return None
+    return is_closed_page(url, page)
+
+
+def check_closed_vacancies(limit=8):
+    """Re-check a few listed vacancies per run, least recently checked first,
+    each at most once a day. Closed ones get status "inactive".
+    """
+    def load():
+        if not os.path.exists(ANALYSES_FILE):
+            return {}
+        with open(ANALYSES_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+
+    if not os.path.exists(MD_FILE):
+        return
+    with open(MD_FILE, "r", encoding="utf-8") as f:
+        listed = re.findall(r'^- \[(?!All vacancies\])(.+?)\]\((.+?)\)', f.read(), re.MULTILINE)
+
+    known = load()
+    today = datetime.now().strftime("%Y-%m-%d")
+    due = [
+        (title, url) for title, url in listed
+        if url in known and known[url].get("status") != "inactive"
+        and known[url].get("checked_at", "") < today
+    ]
+    due.sort(key=lambda v: known[v[1]].get("checked_at", ""))
+
+    for title, url in due[:limit]:
+        closed = probe_closed(url)
+        # Reload before saving: the web app may have changed the file meanwhile
+        analyses = load()
+        if url not in analyses:
+            continue
+        # Stamp unknown results too, so blocked pages do not occupy every batch
+        analyses[url]["checked_at"] = today
+        if closed:
+            analyses[url]["status"] = "inactive"
+            log(f"  Vacancy closed: {title}")
+        with open(ANALYSES_FILE, "w", encoding="utf-8") as f:
+            json.dump(analyses, f, ensure_ascii=False, indent=2)
+        time.sleep(2)
+
+
 def main():
     log("=" * 50)
     log("Starting vacancy check across all sources")
@@ -771,6 +844,7 @@ def main():
     if not all_new:
         log(f"No new vacancies found.")
         backfill_analyses()
+        check_closed_vacancies()
         return
 
     # Limit per run to avoid rate limits (Groq free: ~30 RPM)
@@ -816,6 +890,7 @@ def main():
 
     log(f"\nDone. Added {added} vacancies (skipped {len(all_new) - added} low-score).")
     backfill_analyses()
+    check_closed_vacancies()
     log("=" * 50)
 
 

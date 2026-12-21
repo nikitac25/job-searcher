@@ -654,5 +654,13 @@
   <p><strong>Files changed:</strong> check_new.py, changelog.html</p>
   <p><strong>Verification:</strong> <code>import app</code> — OK; повний запуск check_new.py: Work.ua без зайвих повторів на 403 і з підсумком «HTTP 403», інші джерела працюють як раніше.</p>
 </article>
+<article>
+  <h2>2026-12-21 03:10</h2>
+  <h3>Автоматичне виявлення закритих вакансій</h3>
+  <p><strong>Problem/Opportunity:</strong> Статус вакансії визначався лише один раз, під час AI-аналізу. Оголошення, закриті пізніше (частина висить із квітня), лишалися «active» і могли потрапляти в топ-добірки.</p>
+  <p><strong>Solution:</strong> <code>check_new.py</code> за кожен запуск перевіряє до 8 вакансій зі списку, найдавніше перевірені першими, кожну не частіше разу на добу. Ознаки закриття: 404/410, клас <code>__inactive</code> на DOU, статус <code>EXPIRED</code> саме цього оголошення на NoFluffJobs, минула дата <code>validThrough</code> на інших сайтах. Такі вакансії отримують статус <code>inactive</code>. В UI вони мають мітку «закрита» (у списку та Kanban), приглушуються й ховаються кнопкою «Сховати застарілі», якщо не мають Pipeline-статусу, і не показуються в банері топ-вакансій та в картці «Переглянуто, але без дії». Work.ua відповідає 403, тому його вакансії перевірити неможливо.</p>
+  <p><strong>Files changed:</strong> check_new.py, index.html, README.md, changelog.html</p>
+  <p><strong>Verification:</strong> <code>import app</code> — OK. Разова перевірка всього списку знайшла 17 нових закритих вакансій (5 на DOU, 12 на NoFluffJobs); разом із раніше позначеною — 18 із 38, що підтверджує <code>/api/vacancies</code>. Повний запуск <code>check_new.py</code> проходить без помилок. JavaScript в браузері не запускався: на сервері немає JS-середовища, зміни переглянуто за diff.</p>
+</article>
 </body>
 </html>
