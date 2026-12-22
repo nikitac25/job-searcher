@@ -662,5 +662,13 @@
   <p><strong>Files changed:</strong> check_new.py, index.html, README.md, changelog.html</p>
   <p><strong>Verification:</strong> <code>import app</code> — OK. Разова перевірка всього списку знайшла 17 нових закритих вакансій (5 на DOU, 12 на NoFluffJobs); разом із раніше позначеною — 18 із 38, що підтверджує <code>/api/vacancies</code>. Повний запуск <code>check_new.py</code> проходить без помилок. JavaScript в браузері не запускався: на сервері немає JS-середовища, зміни переглянуто за diff.</p>
 </article>
+<article>
+  <h2>2026-12-22 03:10</h2>
+  <h3>Закриті вакансії в картці «Актуальність вакансій»</h3>
+  <p><strong>Problem/Opportunity:</strong> Після появи автовиявлення закритих вакансій картка «Актуальність» у Stats усе ще рахувала їх за віком, тож закриті оголошення завищували частку «свіжих».</p>
+  <p><strong>Solution:</strong> Закриті вакансії виключено з вікових груп і показано окремим сегментом смуги та пунктом легенди «Закриті: N». Відсоток свіжих тепер рахується лише по відкритих вакансіях.</p>
+  <p><strong>Files changed:</strong> index.html, changelog.html</p>
+  <p><strong>Verification:</strong> <code>import app</code> — OK; check_new.py відпрацьовує без помилок (Work.ua — відомий 403). JS у браузері не запускався, зміну перевірено за diff.</p>
+</article>
 </body>
 </html>

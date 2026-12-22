@@ -2954,10 +2954,11 @@ function renderStats() {
       { label: '2–4 тижні',  color: 'rgba(255,71,87,.65)',           count: 0 },
       { label: 'Старше',     color: 'rgba(255,71,87,.3)',            count: 0 },
     ];
-    let noDate = 0;
+    let noDate = 0, closedCount = 0;
     for (const s of allData) {
       if (SKIP.includes(s.name)) continue;
       for (const v of s.items) {
+        if (isClosed(v)) { closedCount++; continue; }
         const age = getAgeDays(v);
         if (age < 0) { noDate++; continue; }
         if (age === 0)       AGE_BUCKETS[0].count++;
@@ -2977,6 +2978,8 @@ function renderStats() {
         : ''
     ).join('') + (noDate > 0
       ? `<div style="flex:${noDate};background:rgba(255,255,255,0.07);height:8px;border-radius:2px;min-width:4px" title="Без дати: ${noDate}"></div>`
+      : '') + (closedCount > 0
+      ? `<div style="flex:${closedCount};background:rgba(255,71,87,.15);height:8px;border-radius:2px;min-width:4px" title="Закриті: ${closedCount}"></div>`
       : '');
     ageCardHtml = `<div class="stat-card wide">
       <div class="stat-label" style="display:flex;align-items:center;justify-content:space-between">
@@ -2987,6 +2990,7 @@ function renderStats() {
       <div class="score-bar-legend">
         ${AGE_BUCKETS.map(b => `<span><span class="legend-dot" style="background:${b.color}"></span>${b.label}: ${b.count}</span>`).join('')}
         ${noDate > 0 ? `<span><span class="legend-dot" style="background:rgba(255,255,255,0.12)"></span>Без дати: ${noDate}</span>` : ''}
+        ${closedCount > 0 ? `<span><span class="legend-dot" style="background:rgba(255,71,87,.15)"></span>Закриті: ${closedCount}</span>` : ''}
       </div>
     </div>`;
   }
