@@ -70,6 +70,11 @@
   }
   .verification strong { color: var(--green-bright); }
 
+  .cl-tools { display:flex; gap:8px; align-items:center; margin-bottom:14px; position:sticky; top:0; background:var(--bg); padding:8px 0; z-index:5; }
+  .cl-tools input { flex:1; min-width:0; background:var(--surface); border:1px solid var(--border); color:var(--text); border-radius:6px; padding:7px 10px; font:inherit; font-size:.82rem; }
+  .cl-tools input:focus { outline:none; border-color:var(--accent); }
+  .cl-count { color:var(--muted); font-size:.75rem; white-space:nowrap; }
+  @media (max-width:600px){ body{padding:12px;} }
   .empty { color: var(--muted); text-align: center; padding: 60px 0; font-size: .9rem; }
 </style>
 </head>
@@ -79,6 +84,7 @@
   <h1>Changelog — Autonomous Improvements</h1>
   <p>Автоматичні покращення від нічного агента</p>
 </header>
+<div class="cl-tools"><input id="clSearch" type="search" placeholder="Пошук у changelog…" autocomplete="off"><span class="cl-count" id="clCount"></span></div>
 
 <article>
   <h2>2026-12-17 03:07</h2>
@@ -670,5 +676,36 @@
   <p><strong>Files changed:</strong> index.html, changelog.html</p>
   <p><strong>Verification:</strong> <code>import app</code> — OK; check_new.py відпрацьовує без помилок (Work.ua — відомий 403). JS у браузері не запускався, зміну перевірено за diff.</p>
 </article>
+<article>
+  <h2>2026-12-23 03:10</h2>
+  <h3>Changelog: сортування «найновіші зверху» та пошук</h3>
+  <p><strong>Problem/Opportunity:</strong> Записи в changelog.html лежали вперемішку: частина нових зверху, частина дописана в кінець, тож останні зміни доводилося шукати прокруткою по ~670 рядках.</p>
+  <p><strong>Solution:</strong> Невеликий скрипт на сторінці сортує статті за датою в заголовку (найновіші першими, стабільно для однакових дат) і додає липке поле пошуку з лічильником «знайдено / всього». Зверстано адаптивно для мобільних.</p>
+  <p><strong>Files changed:</strong> changelog.html</p>
+  <p><strong>Verification:</strong> <code>import app</code> — OK; check_new.py працює (Work.ua — відомий 403). JS у браузері не запускався (на сервері немає node), скрипт перевірено за diff.</p>
+</article>
+<script>
+(function(){
+  var arts=Array.prototype.slice.call(document.querySelectorAll('article'));
+  var parent=arts.length?arts[0].parentNode:null;
+  if(!parent) return;
+  function key(a){var h=a.querySelector('h2');return h?h.textContent.trim():'';}
+  // Найновіші зверху; сортування стабільне, при однаковій даті пізніший запис вище
+  arts.map(function(a,i){return {a:a,i:i,k:key(a)};})
+    .sort(function(x,y){return x.k<y.k?1:x.k>y.k?-1:y.i-x.i;})
+    .forEach(function(o){parent.appendChild(o.a);});
+  var input=document.getElementById('clSearch'),count=document.getElementById('clCount');
+  function apply(){
+    var q=input.value.trim().toLowerCase(),n=0;
+    arts.forEach(function(a){
+      var ok=!q||a.textContent.toLowerCase().indexOf(q)!==-1;
+      a.style.display=ok?'':'none'; if(ok)n++;
+    });
+    count.textContent=n+' / '+arts.length;
+  }
+  input.addEventListener('input',apply);
+  apply();
+})();
+</script>
 </body>
 </html>
