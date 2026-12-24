@@ -52,6 +52,28 @@ def log(msg):
 FETCH_FAILURES = {}  # url -> short reason, reported in the end-of-run summary
 
 
+HEALTH_FILE = os.path.join(BASE_DIR, "source_health.json")
+DEAD_STREAK_WARN = 3  # consecutive failed runs before a source is flagged as persistently down
+
+
+def update_source_health(failures):
+    """Track consecutive failed runs per URL in source_health.json.
+    Returns {url: streak} for URLs failing DEAD_STREAK_WARN+ runs in a row.
+    URLs that no longer fail are dropped, so the streak resets on recovery."""
+    try:
+        with open(HEALTH_FILE, "r", encoding="utf-8") as f:
+            old = json.load(f)
+    except (OSError, ValueError):
+        old = {}
+    new = {u: int(old.get(u, 0)) + 1 for u in failures}
+    try:
+        with open(HEALTH_FILE, "w", encoding="utf-8") as f:
+            json.dump(new, f, indent=2)
+    except OSError as e:
+        log(f"  Could not save source health: {e}")
+    return {u: n for u, n in new.items() if n >= DEAD_STREAK_WARN}
+
+
 def fetch_html(url, retries=2):
     """Fetch a page. Retries transient errors (5xx, 429, timeouts, network) with backoff;
     other 4xx (e.g. 403 anti-bot block) is permanent, so it is not retried."""
@@ -817,6 +839,9 @@ def main():
         log(f"  WARNING: {len(FETCH_FAILURES)} source page(s) could not be fetched:")
         for u, r in FETCH_FAILURES.items():
             log(f"    - {u} ({r})")
+    dead = update_source_health(FETCH_FAILURES)
+    for u, n in dead.items():
+        log(f"  PERSISTENT: {u} has failed {n} runs in a row — consider disabling it in config.py")
 
     # Deduplicate by URL and normalized title (within this run AND against existing MD file)
     existing_norm_titles = get_existing_normalized_titles()

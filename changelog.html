@@ -684,6 +684,14 @@
   <p><strong>Files changed:</strong> changelog.html</p>
   <p><strong>Verification:</strong> <code>import app</code> — OK; check_new.py працює (Work.ua — відомий 403). JS у браузері не запускався (на сервері немає node), скрипт перевірено за diff.</p>
 </article>
+<article>
+  <h2>2026-12-24 03:10</h2>
+  <h3>Лічильник постійних збоїв джерел у check_new.py</h3>
+  <p><strong>Problem/Opportunity:</strong> Work.ua повертає HTTP 403 (анти-бот) на кожному запуску — уже 167 разів у check.log. Звичайне попередження не відрізняє разовий збій від джерела, яке мертве назавжди, тому проблему легко не помітити.</p>
+  <p><strong>Solution:</strong> Додано source_health.json із кількістю запусків поспіль, у яких кожен URL не завантажився (скидається після успішного завантаження). Якщо збій триває 3 і більше запусків, у підсумку виводиться рядок «PERSISTENT: ... failed N runs in a row — consider disabling it in config.py». Файл додано до .gitignore.</p>
+  <p><strong>Files changed:</strong> check_new.py, .gitignore, changelog.html</p>
+  <p><strong>Verification:</strong> import app — OK. Три запуски check_new.py поспіль: на третьому з'явилося попередження для Work.ua зі streak=3, source_health.json записується коректно.</p>
+</article>
 <script>
 (function(){
   var arts=Array.prototype.slice.call(document.querySelectorAll('article'));
