@@ -56,6 +56,26 @@ HEALTH_FILE = os.path.join(BASE_DIR, "source_health.json")
 DEAD_STREAK_WARN = 3  # consecutive failed runs before a source is flagged as persistently down
 
 
+BACKOFF_AFTER = 10   # after this many consecutive failed runs, stop hitting the URL every run
+BACKOFF_PROBE_EVERY = 7  # ...and re-probe it only every N-th run
+BACKOFF_URLS = set()  # URLs skipped in this run (filled by load_backoff)
+
+
+def load_backoff():
+    """Fill BACKOFF_URLS with sources that fail persistently, so we do not spam
+    them (and the log) nightly. Every BACKOFF_PROBE_EVERY-th run they are probed again."""
+    BACKOFF_URLS.clear()
+    try:
+        with open(HEALTH_FILE, "r", encoding="utf-8") as f:
+            old = json.load(f)
+    except (OSError, ValueError):
+        return
+    for u, n in old.items():
+        n = int(n)
+        if n >= BACKOFF_AFTER and n % BACKOFF_PROBE_EVERY != 0:
+            BACKOFF_URLS.add(u)
+
+
 def update_source_health(failures):
     """Track consecutive failed runs per URL in source_health.json.
     Returns {url: streak} for URLs failing DEAD_STREAK_WARN+ runs in a row.
@@ -78,6 +98,10 @@ def fetch_html(url, retries=2):
     """Fetch a page. Retries transient errors (5xx, 429, timeouts, network) with backoff;
     other 4xx (e.g. 403 anti-bot block) is permanent, so it is not retried."""
     reason = ""
+    if url in BACKOFF_URLS:
+        log(f"  Skipping {url}: persistent failures, backoff (re-probed every {BACKOFF_PROBE_EVERY}th run)")
+        FETCH_FAILURES[url] = "skipped (backoff)"
+        return ""
     for attempt in range(retries + 1):
         try:
             req = urllib.request.Request(url, headers=HEADERS)
@@ -797,6 +821,7 @@ def main():
     log("Starting vacancy check across all sources")
     log("=" * 50)
     FETCH_FAILURES.clear()
+    load_backoff()
 
     # Run all checkers — dispatch every SOURCES entry by URL domain
     all_new = []

@@ -692,6 +692,14 @@
   <p><strong>Files changed:</strong> check_new.py, .gitignore, changelog.html</p>
   <p><strong>Verification:</strong> import app — OK. Три запуски check_new.py поспіль: на третьому з'явилося попередження для Work.ua зі streak=3, source_health.json записується коректно.</p>
 </article>
+<article>
+  <h2>2026-12-25 03:05</h2>
+  <h3>Backoff для джерел, що постійно не відповідають</h3>
+  <p><strong>Problem/Opportunity:</strong> Work.ua повертає HTTP 403 уже 16 запусків поспіль, але check_new.py щоночі марно його опитував і засмічував лог.</p>
+  <p><strong>Solution:</strong> Додано load_backoff(): якщо URL провалювався ≥10 запусків поспіль, він пропускається, а повторна перевірка відбувається лише кожен 7-й запуск. Лічильник збоїв надалі росте, тож відновлення джерела автоматично скидає його.</p>
+  <p><strong>Files changed:</strong> check_new.py, changelog.html</p>
+  <p><strong>Verification:</strong> Запуск check_new.py: Work.ua пропущено з повідомленням про backoff, лічильник у source_health.json зріс до 17, решта джерел працюють, import app OK.</p>
+</article>
 <script>
 (function(){
   var arts=Array.prototype.slice.call(document.querySelectorAll('article'));
