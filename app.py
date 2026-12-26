@@ -139,6 +139,17 @@ def api_vacancies():
     return jsonify(parse_vacancies())
 
 
+def load_failing_sources(threshold=3):
+    """Sources (URL -> consecutive failed runs) failing at least `threshold` runs in a row."""
+    path = os.path.join(BASE_DIR, "source_health.json")
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return {u: n for u, n in data.items() if isinstance(n, int) and n >= threshold}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
 @app.route("/api/status")
 def api_status():
     """Return info about the last vacancy check run (from check.log)."""
@@ -194,7 +205,8 @@ def api_status():
             break
 
     return jsonify({"last_check": last_check, "added": added,
-                    "sources": sources, "errors": errors})
+                    "sources": sources, "errors": errors,
+                    "failing": load_failing_sources()})
 
 
 @app.route("/api/history")
