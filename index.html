@@ -1572,6 +1572,34 @@ async function poll() {
   } catch(e) { status('err'); }
 }
 
+// Backup/restore of browser-only data (statuses, notes, favorites, seen...)
+const BACKUP_KEYS = ['favUrls','vacancyStatuses','vacancyStatusDates','vacancyNotes','seenUrls','collapsedSections','globalNote'];
+function exportBackup() {
+  const data = {};
+  BACKUP_KEYS.forEach(k => { const v = localStorage.getItem(k); if (v !== null) data[k] = v; });
+  const blob = new Blob([JSON.stringify({version: 1, exported: new Date().toISOString(), data}, null, 2)], {type: 'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'job-searcher-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  showToast('Резервну копію збережено (' + Object.keys(data).length + ' розділів)');
+}
+function importBackup(input) {
+  const f = input.files[0];
+  input.value = '';
+  if (!f) return;
+  f.text().then(t => {
+    const d = JSON.parse(t).data;
+    if (!d || typeof d !== 'object') throw new Error('bad format');
+    if (!confirm('Імпорт замінить поточні статуси, нотатки та обране. Продовжити?')) return;
+    let n = 0;
+    BACKUP_KEYS.forEach(k => { if (typeof d[k] === 'string') { localStorage.setItem(k, d[k]); n++; } });
+    showToast('Відновлено ' + n + ' розділів — перезавантаження…');
+    setTimeout(() => location.reload(), 800);
+  }).catch(() => showToast('Не вдалося імпортувати: невірний файл'));
+}
+
 function showToast(msg) {
   const toast = document.getElementById('toast');
   document.getElementById('toastMsg').textContent = msg;
@@ -2352,8 +2380,8 @@ function status(s) {
     checkPart = `<span class="last-check">${txt}${infoBtn}</span>`;
   }
   sb.innerHTML = s === 'ok'
-    ? `<span class="dot dot-ok"></span> Підключено${checkPart} <span class="kb-hint" onclick="showKbHelp()" title="Keyboard shortcuts">${IC.keyboard}</span>`
-    : `<span class="dot dot-err"></span> Немає зв'язку <span class="kb-hint" onclick="showKbHelp()" title="Keyboard shortcuts">${IC.keyboard}</span>`;
+    ? `<span class="dot dot-ok"></span> Підключено${checkPart} <span class="kb-hint" onclick="showKbHelp()" title="Keyboard shortcuts">${IC.keyboard}</span> <span class="kb-hint" onclick="exportBackup()" title="Експорт резервної копії (статуси, нотатки, обране)">⤓</span> <span class="kb-hint" onclick="document.getElementById('backupFile').click()" title="Імпорт резервної копії">⤒</span><input type="file" id="backupFile" accept="application/json" style="display:none" onchange="importBackup(this)">`
+    : `<span class="dot dot-err"></span> Немає зв'язку <span class="kb-hint" onclick="showKbHelp()" title="Keyboard shortcuts">${IC.keyboard}</span> <span class="kb-hint" onclick="exportBackup()" title="Експорт резервної копії (статуси, нотатки, обране)">⤓</span> <span class="kb-hint" onclick="document.getElementById('backupFile').click()" title="Імпорт резервної копії">⤒</span><input type="file" id="backupFile" accept="application/json" style="display:none" onchange="importBackup(this)">`;
 }
 
 let _checkDetailVisible = false;

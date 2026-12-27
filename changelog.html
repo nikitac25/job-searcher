@@ -709,6 +709,14 @@
   <p><strong>Verification:</strong> import app OK; перевірено /api/status через test client; JS-синтаксис блоку перевірено.</p>
 </article>
 
+<article>
+  <h2>2026-12-27 03:10</h2>
+  <h3>Резервна копія браузерних даних: експорт та імпорт (⤓ / ⤒)</h3>
+  <p><strong>Problem/Opportunity:</strong> Статуси відгуків, нотатки, обране та нотатник зберігаються лише в localStorage браузера — очищення кешу або зміна пристрою призводили до втрати всієї історії.</p>
+  <p><strong>Solution:</strong> У рядок статусу додано дві кнопки: ⤓ зберігає JSON-файл із усіма браузерними даними (обране, статуси та їх дати, нотатки, переглянуті, згорнуті секції, нотатник), ⤒ відновлює їх з файлу після підтвердження і перезавантажує сторінку. Невірний файл обробляється повідомленням про помилку.</p>
+  <p><strong>Files changed:</strong> index.html, changelog.html</p>
+  <p><strong>Verification:</strong> import app — OK; синтаксис усіх &lt;script&gt; блоків перевірено через node --check; перевірено відповідність ключів localStorage.</p>
+</article>
 <script>
 (function(){
   var arts=Array.prototype.slice.call(document.querySelectorAll('article'));
