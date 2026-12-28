@@ -161,7 +161,7 @@ SOURCES = {
         "link_pattern": r'/companies/[^/]+/vacancies/\d+/',
     },
     "Work.ua": {
-        "enabled": True,
+        "enabled": False,  # HTTP 403 (anti-bot) for 56+ runs in a row; set True to retry
         "url": "https://www.work.ua/en/jobs-bi+developer/",
         "link_pattern": r'/en/jobs/\d+/',
     },

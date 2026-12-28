@@ -717,6 +717,14 @@
   <p><strong>Files changed:</strong> index.html, changelog.html</p>
   <p><strong>Verification:</strong> import app — OK; синтаксис усіх &lt;script&gt; блоків перевірено через node --check; перевірено відповідність ключів localStorage.</p>
 </article>
+<article>
+  <h2>2026-12-28 03:05</h2>
+  <h3>Менше хибних тривог у перевірці: порожня видача ≠ помилка парсера, вимкнено Work.ua</h3>
+  <p><strong>Problem/Opportunity:</strong> Djinni_looker щоразу логував «Parse error», хоча сторінка просто повідомляла «No jobs» (легітимно порожня видача), що засмічувало попередження в інтерфейсі. Work.ua віддає HTTP 403 (анти-бот) уже 56 запусків поспіль.</p>
+  <p><strong>Solution:</strong> log_listing_count тепер приймає HTML сторінки і розпізнає маркери порожньої видачі (en/uk) — тоді пише інформаційний рядок без «Parse error». Усі парсери передають сторінку. Work.ua вимкнено в config.py з коментарем, як повернути.</p>
+  <p><strong>Files changed:</strong> check_new.py, config.py, changelog.html</p>
+  <p><strong>Verification:</strong> import app — OK; повторний запуск check_new.py: Djinni_looker більше не дає Parse error, Work.ua пропускається, інші джерела працюють.</p>
+</article>
 <script>
 (function(){
   var arts=Array.prototype.slice.call(document.querySelectorAll('article'));

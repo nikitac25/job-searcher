@@ -168,11 +168,25 @@ def is_relevant(title):
     return True
 
 
-def log_listing_count(source_key, listings):
+EMPTY_PAGE_MARKERS = (
+    "no jobs", "no vacancies", "0 jobs", "nothing found", "no results",
+    "нічого не знайдено", "вакансій не знайдено", "немає вакансій",
+)
+
+
+def log_listing_count(source_key, listings, page=None):
     """A page that loads but yields no listings usually means the parser broke.
     Without this line it looks exactly like "no new vacancies".
+    If the page itself says the search is empty, that is a legitimate empty
+    result, not a parser error, so it is logged without the "Parse error" tag.
     """
-    if not listings:
+    if listings:
+        return
+    text = re.sub(r'<script.*?</script>|<style.*?</style>', ' ', page or "", flags=re.S | re.I)
+    text = re.sub(r'<[^>]+>', ' ', text).lower()
+    if page and any(m in text for m in EMPTY_PAGE_MARKERS):
+        log(f"  {source_key}: search returned no vacancies (empty result, not a parse error)")
+    else:
         log(f"  Parse error: {source_key}: no listings recognized on the page")
 
 
@@ -223,7 +237,7 @@ def check_djinni(source_key="Djinni"):
         return []
 
     listings = parse_djinni(html)
-    log_listing_count(source_key, listings)
+    log_listing_count(source_key, listings, html)
 
     existing = get_existing_urls()
     results = [
@@ -260,7 +274,7 @@ def check_dou(source_key="DOU"):
         t = re.sub(r'&#039;', "'", t)
         return t
 
-    log_listing_count(source_key, re.search(r'/companies/[^/]+/vacancies/\d+/', html))
+    log_listing_count(source_key, re.search(r'/companies/[^/]+/vacancies/\d+/', html), html)
 
     # Pattern: <a href="/companies/SLUG/vacancies/ID/">TITLE</a>
     for m in re.finditer(
@@ -535,7 +549,7 @@ def check_nofluffjobs(source_key):
     results = []
 
     link_pattern = source.get("link_pattern", r'/pl/job/[a-z0-9-]+')
-    log_listing_count(source_key, re.search(link_pattern, html))
+    log_listing_count(source_key, re.search(link_pattern, html), html)
     for m in re.finditer(link_pattern, html):
         path = m.group(0)
         url = f"https://nofluffjobs.com{path}"
@@ -602,7 +616,7 @@ def check_justjoin(source_key):
         return []
 
     listings = parse_justjoin(html)
-    log_listing_count(source_key, listings)
+    log_listing_count(source_key, listings, html)
 
     existing = get_existing_urls()
     results = [
