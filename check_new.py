@@ -675,6 +675,10 @@ def add_vacancy_to_md(section_name, title, url):
 
     if insert_idx:
         lines.insert(insert_idx, new_line)
+        # Keep a blank line between the last vacancy and the next "## " header
+        nxt = lines[insert_idx + 1] if insert_idx + 1 < len(lines) else ""
+        if nxt.startswith("## ") or nxt.startswith("---"):
+            lines.insert(insert_idx + 1, "\n")
     else:
         # Section doesn't exist — create it before "---" separator or at end
         separator_idx = None

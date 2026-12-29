@@ -725,6 +725,14 @@
   <p><strong>Files changed:</strong> check_new.py, config.py, changelog.html</p>
   <p><strong>Verification:</strong> import app — OK; повторний запуск check_new.py: Djinni_looker більше не дає Parse error, Work.ua пропускається, інші джерела працюють.</p>
 </article>
+<article>
+  <h2>2026-12-29 03:10</h2>
+  <h3>Порожній рядок між секціями у vacancies.md</h3>
+  <p><strong>Problem/Opportunity:</strong> Нова вакансія, додана в кінець секції, вставлялася впритул до наступного заголовка «## Джерело» (без порожнього рядка), через що Markdown-файл ставав нечитабельним і фрагментованим (як було у секціях DOU.ua та NoFluffJobs).</p>
+  <p><strong>Solution:</strong> У add_vacancy_to_md() після вставки рядка додається порожній рядок, якщо далі йде заголовок «## » або роздільник «---». Наявний vacancies.md нормалізовано відповідним чином.</p>
+  <p><strong>Files changed:</strong> check_new.py, vacancies.md, changelog.html</p>
+  <p><strong>Verification:</strong> import app/check_new — OK; повний запуск check_new.py без помилок; секції у vacancies.md розділені порожніми рядками.</p>
+</article>
 <script>
 (function(){
   var arts=Array.prototype.slice.call(document.querySelectorAll('article'));
