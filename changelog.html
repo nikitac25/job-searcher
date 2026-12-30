@@ -733,6 +733,14 @@
   <p><strong>Files changed:</strong> check_new.py, vacancies.md, changelog.html</p>
   <p><strong>Verification:</strong> import app/check_new — OK; повний запуск check_new.py без помилок; секції у vacancies.md розділені порожніми рядками.</p>
 </article>
+<article>
+  <h2>2026-12-30 03:10</h2>
+  <h3>Ротація check.log: обмеження розміру журналу</h3>
+  <p><strong>Problem/Opportunity:</strong> check.log ріс безкінечно (понад 9000 рядків / ~580 КБ) і щоразу повністю читався app.py для статусу та історії перевірок.</p>
+  <p><strong>Solution:</strong> Додано rotate_log() у check_new.py: на початку кожного запуску залишаються лише останні 5000 рядків, обрізка вирівнюється на початок запуску, запис атомарний (tmp + os.replace).</p>
+  <p><strong>Files changed:</strong> check_new.py, changelog.html</p>
+  <p><strong>Verification:</strong> import app — OK; тест на тимчасовому файлі з 9000 рядків дав рівно 5000 рядків і початок з «Starting vacancy check».</p>
+</article>
 <script>
 (function(){
   var arts=Array.prototype.slice.call(document.querySelectorAll('article'));

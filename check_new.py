@@ -49,6 +49,30 @@ def log(msg):
         f.write(line + "\n")
 
 
+LOG_MAX_LINES = 5000
+
+
+def rotate_log(max_lines=LOG_MAX_LINES):
+    """Keep only the last max_lines lines of check.log so it doesn't grow forever."""
+    try:
+        with open(LOG_FILE, "r", encoding="utf-8") as f:
+            lines = f.readlines()
+        if len(lines) <= max_lines:
+            return
+        tail = lines[-max_lines:]
+        # Start at a run boundary if one is near the cut, to avoid a half-cut run
+        for i, ln in enumerate(tail[:300]):
+            if "Starting vacancy check" in ln:
+                tail = tail[max(i - 1, 0):]
+                break
+        tmp = LOG_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.writelines(tail)
+        os.replace(tmp, LOG_FILE)
+    except OSError:
+        pass
+
+
 FETCH_FAILURES = {}  # url -> short reason, reported in the end-of-run summary
 
 
@@ -835,6 +859,7 @@ def check_closed_vacancies(limit=8):
 
 
 def main():
+    rotate_log()
     log("=" * 50)
     log("Starting vacancy check across all sources")
     log("=" * 50)
