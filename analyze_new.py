@@ -7,6 +7,7 @@ Usage: python3 analyze_new.py
 """
 
 import os
+from atomic import atomic_write
 import re
 import sys
 import json
@@ -217,7 +218,7 @@ def main():
         if result:
             analyses[v["url"]] = result
             print(f"  Score: {result.get('score', '?')}/10")
-            with open(ANALYSES_FILE, "w", encoding="utf-8") as f:
+            with atomic_write(ANALYSES_FILE) as f:
                 json.dump(analyses, f, ensure_ascii=False, indent=2)
         else:
             print(f"  [SKIP] No result")

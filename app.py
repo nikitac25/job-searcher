@@ -3,6 +3,7 @@
 
 import re
 import os
+from atomic import atomic_write
 import sys
 import json
 from flask import Flask, jsonify, request, send_file
@@ -29,7 +30,7 @@ def load_analyses():
 
 
 def save_analyses(data):
-    with open(ANALYSES_FILE, "w", encoding="utf-8") as f:
+    with atomic_write(ANALYSES_FILE) as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
 
 
@@ -96,7 +97,7 @@ def remove_vacancy(url):
     new_lines = [l for l in lines if url not in l]
 
     if len(new_lines) < len(lines):
-        with open(MD_FILE, "w", encoding="utf-8") as f:
+        with atomic_write(MD_FILE) as f:
             f.writelines(new_lines)
         # Also remove from analyses
         analyses = load_analyses()

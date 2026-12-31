@@ -6,6 +6,7 @@ Run via cron every 2 hours.
 """
 
 import os
+from atomic import atomic_write
 import re
 import html as html_lib
 import sys
@@ -111,7 +112,7 @@ def update_source_health(failures):
         old = {}
     new = {u: int(old.get(u, 0)) + 1 for u in failures}
     try:
-        with open(HEALTH_FILE, "w", encoding="utf-8") as f:
+        with atomic_write(HEALTH_FILE) as f:
             json.dump(new, f, indent=2)
     except OSError as e:
         log(f"  Could not save source health: {e}")
@@ -717,7 +718,7 @@ def add_vacancy_to_md(section_name, title, url):
         else:
             lines.append(new_section)
 
-    with open(MD_FILE, "w", encoding="utf-8") as f:
+    with atomic_write(MD_FILE) as f:
         f.writelines(lines)
 
     update_date()
@@ -728,7 +729,7 @@ def update_date():
         content = f.read()
     today = datetime.now().strftime("%Y-%m-%d")
     content = re.sub(r"Оновлено: \d{4}-\d{2}-\d{2}", f"Оновлено: {today}", content)
-    with open(MD_FILE, "w", encoding="utf-8") as f:
+    with atomic_write(MD_FILE) as f:
         f.write(content)
 
 
@@ -779,7 +780,7 @@ def backfill_analyses(limit=5):
         # Reload before saving: the web app may have changed the file meanwhile
         analyses = load()
         analyses[v["url"]] = result
-        with open(ANALYSES_FILE, "w", encoding="utf-8") as f:
+        with atomic_write(ANALYSES_FILE) as f:
             json.dump(analyses, f, ensure_ascii=False, indent=2)
         log(f"  Backfilled {v['title']}: {result.get('score', '?')}/10")
         time.sleep(6)
@@ -853,7 +854,7 @@ def check_closed_vacancies(limit=8):
         if closed:
             analyses[url]["status"] = "inactive"
             log(f"  Vacancy closed: {title}")
-        with open(ANALYSES_FILE, "w", encoding="utf-8") as f:
+        with atomic_write(ANALYSES_FILE) as f:
             json.dump(analyses, f, ensure_ascii=False, indent=2)
         time.sleep(2)
 
@@ -978,7 +979,7 @@ def main():
         time.sleep(6)
 
     # Save analyses
-    with open(ANALYSES_FILE, "w", encoding="utf-8") as f:
+    with atomic_write(ANALYSES_FILE) as f:
         json.dump(analyses, f, ensure_ascii=False, indent=2)
 
     log(f"\nDone. Added {added} vacancies (skipped {len(all_new) - added} low-score).")
