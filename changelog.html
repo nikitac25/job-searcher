@@ -6,7 +6,11 @@
 <link rel="preconnect" href="https://rsms.me/">
 <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
 <title>Changelog — Job Searcher</title>
+<script>try{if(localStorage.getItem('theme')==='light')document.documentElement.classList.add('light')}catch(e){}</script>
 <style>
+  /* Світла тема: інверсія кольорів з поверненням відтінків */
+  html.light { filter: invert(1) hue-rotate(180deg); background: #fff; }
+  html.light img, html.light video { filter: invert(1) hue-rotate(180deg); }
   :root {
     --bg: #08090a;
     --card: rgba(255,255,255,0.02);
@@ -748,6 +752,14 @@
   <p><strong>Solution:</strong> Додано модуль <code>atomic.py</code> з контекстним менеджером <code>atomic_write</code>. Він пише в тимчасовий файл у тій самій теці, робить flush і fsync, зберігає права доступу цільового файлу та підміняє його через <code>os.replace</code>. У разі помилки тимчасовий файл видаляється, а оригінал не змінюється. Усі записи MD_FILE, ANALYSES_FILE і HEALTH_FILE в check_new.py, analyze_new.py та app.py переведено на нього.</p>
   <p><strong>Files changed:</strong> atomic.py (новий), check_new.py, analyze_new.py, app.py, changelog.html</p>
   <p><strong>Verification:</strong> <code>import app, analyze_new, check_new</code> без помилок. Окремий тест перевірив запис, збереження прав 0644, збереження старого вмісту при винятку та відсутність залишкових .tmp_ файлів. Повторний запуск check_new.py пройшов без помилок.</p>
+</article>
+<article>
+  <h2>2027-01-01 03:04</h2>
+  <h3>Світла тема: перемикач ◐ у статус-рядку</h3>
+  <p><strong>Problem/Opportunity:</strong> Інтерфейс був лише темним, що незручно при яскравому освітленні.</p>
+  <p><strong>Solution:</strong> Додано кнопку ◐, яка перемикає клас <code>light</code> на <code>&lt;html&gt;</code> (інверсія кольорів із <code>hue-rotate</code>, щоб акценти зберегли відтінок). Вибір зберігається в localStorage і застосовується до index.html та changelog.html ще до рендеру, без миготіння.</p>
+  <p><strong>Files changed:</strong> index.html, changelog.html</p>
+  <p><strong>Verification:</strong> <code>import app</code> без помилок; перевірено, що ініціалізаційний скрипт і функція toggleTheme присутні, кнопка є в обох варіантах статус-рядка. У браузері не перевірялося.</p>
 </article>
 <script>
 (function(){

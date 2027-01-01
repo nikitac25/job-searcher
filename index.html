@@ -7,7 +7,11 @@
 <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect rx='22' width='100' height='100' fill='%235e6ad2'/><circle cx='44' cy='44' r='22' fill='none' stroke='white' stroke-width='7'/><line x1='60' y1='60' x2='78' y2='78' stroke='white' stroke-width='7' stroke-linecap='round'/></svg>">
 <title id="pageTitle">Вакансії</title>
+<script>try{if(localStorage.getItem('theme')==='light')document.documentElement.classList.add('light')}catch(e){}</script>
 <style>
+  /* Світла тема: інверсія кольорів з поверненням відтінків */
+  html.light { filter: invert(1) hue-rotate(180deg); background: #fff; }
+  html.light img, html.light video { filter: invert(1) hue-rotate(180deg); }
   :root {
     --bg: #111113;
     --card: rgba(255,255,255,0.035);
@@ -2380,8 +2384,8 @@ function status(s) {
     checkPart = `<span class="last-check">${txt}${infoBtn}</span>`;
   }
   sb.innerHTML = s === 'ok'
-    ? `<span class="dot dot-ok"></span> Підключено${checkPart} <span class="kb-hint" onclick="showKbHelp()" title="Keyboard shortcuts">${IC.keyboard}</span> <span class="kb-hint" onclick="exportBackup()" title="Експорт резервної копії (статуси, нотатки, обране)">⤓</span> <span class="kb-hint" onclick="document.getElementById('backupFile').click()" title="Імпорт резервної копії">⤒</span><input type="file" id="backupFile" accept="application/json" style="display:none" onchange="importBackup(this)">`
-    : `<span class="dot dot-err"></span> Немає зв'язку <span class="kb-hint" onclick="showKbHelp()" title="Keyboard shortcuts">${IC.keyboard}</span> <span class="kb-hint" onclick="exportBackup()" title="Експорт резервної копії (статуси, нотатки, обране)">⤓</span> <span class="kb-hint" onclick="document.getElementById('backupFile').click()" title="Імпорт резервної копії">⤒</span><input type="file" id="backupFile" accept="application/json" style="display:none" onchange="importBackup(this)">`;
+    ? `<span class="dot dot-ok"></span> Підключено${checkPart} <span class="kb-hint" onclick="showKbHelp()" title="Keyboard shortcuts">${IC.keyboard}</span> <span class="kb-hint" onclick="toggleTheme()" title="Світла/темна тема">◐</span> <span class="kb-hint" onclick="exportBackup()" title="Експорт резервної копії (статуси, нотатки, обране)">⤓</span> <span class="kb-hint" onclick="document.getElementById('backupFile').click()" title="Імпорт резервної копії">⤒</span><input type="file" id="backupFile" accept="application/json" style="display:none" onchange="importBackup(this)">`
+    : `<span class="dot dot-err"></span> Немає зв'язку <span class="kb-hint" onclick="showKbHelp()" title="Keyboard shortcuts">${IC.keyboard}</span> <span class="kb-hint" onclick="toggleTheme()" title="Світла/темна тема">◐</span> <span class="kb-hint" onclick="exportBackup()" title="Експорт резервної копії (статуси, нотатки, обране)">⤓</span> <span class="kb-hint" onclick="document.getElementById('backupFile').click()" title="Імпорт резервної копії">⤒</span><input type="file" id="backupFile" accept="application/json" style="display:none" onchange="importBackup(this)">`;
 }
 
 let _checkDetailVisible = false;
@@ -3619,6 +3623,7 @@ window.addEventListener('scroll', () => {
   if (btn) btn.classList.toggle('visible', window.scrollY > 400);
 }, { passive: true });
 
+function toggleTheme(){var l=document.documentElement.classList.toggle('light');try{localStorage.setItem('theme',l?'light':'dark')}catch(e){}}
 function showKbHelp() {
   const existing = document.querySelector('.kb-overlay');
   if (existing) { existing.remove(); return; }
