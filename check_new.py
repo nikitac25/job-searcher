@@ -153,6 +153,19 @@ def get_existing_urls():
     return set(re.findall(r'\((https?://[^)]+)\)', content))
 
 
+def canonical_url(url):
+    """Canonical form of a vacancy URL for dedup: lowercase host, no fragment,
+    no tracking params (utm_*, ref, gclid, fbclid...), no trailing slash."""
+    from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
+    try:
+        p = urlsplit(url.strip())
+    except ValueError:
+        return url
+    q = [(k, v) for k, v in parse_qsl(p.query, keep_blank_values=True)
+         if not (k.lower().startswith("utm_") or k.lower() in ("ref", "gclid", "fbclid", "source", "src"))]
+    return urlunsplit((p.scheme.lower(), p.netloc.lower(), p.path.rstrip("/") or "/", urlencode(q), ""))
+
+
 def normalize_title(title):
     """Normalize a vacancy title for near-duplicate detection.
     Lowercases, strips punctuation, collapses whitespace.
@@ -919,15 +932,17 @@ def main():
     seen_urls = set()
     if os.path.exists(ANALYSES_FILE):
         with open(ANALYSES_FILE, "r", encoding="utf-8") as f:
-            seen_urls = {url for url, a in json.load(f).items()
+            seen_urls = {canonical_url(url) for url, a in json.load(f).items()
                          if isinstance(a.get("score"), int) and a["score"] <= 2}
+    seen_urls |= {canonical_url(u) for u in get_existing_urls()}
     seen_titles = set()
     skipped_logged = set()
     unique = []
     for v in all_new:
         norm_key = normalize_title(v["title"])
-        if v["url"] not in seen_urls and norm_key not in seen_titles and norm_key not in existing_norm_titles:
-            seen_urls.add(v["url"])
+        cu = canonical_url(v["url"])
+        if cu not in seen_urls and norm_key not in seen_titles and norm_key not in existing_norm_titles:
+            seen_urls.add(cu)
             seen_titles.add(norm_key)
             unique.append(v)
         elif norm_key in existing_norm_titles and norm_key not in skipped_logged:
